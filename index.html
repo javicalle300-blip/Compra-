@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista de la compra</title>
+<meta name="claude:search" content="Lista de la compra para el móvil. Se escriben los productos, se tachan al cogerlos y se borran los ya comprados. Aspecto de libreta rayada.">
+<style>
+:root{--bg:#eef3f1;--ink:#14322b;--line:#c3d6cf;--accent:#0f7a5a;--on:#fff;--muted:#5d746d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10201c;--ink:#e3f0eb;--line:#2b463e;--accent:#52c9a0;--on:#062018;--muted:#93ada4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10201c;--ink:#e3f0eb;--line:#2b463e;--accent:#52c9a0;--on:#062018;--muted:#93ada4;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem}
+h1{margin:0;font-size:1.8rem}
+p{color:var(--muted);margin:.2rem 0 1rem}
+form{display:flex;gap:.5rem}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:.75rem;border:2px solid var(--line);border-radius:.5rem;background:transparent;color:inherit}
+button{font:inherit;border:0;border-radius:.5rem;cursor:pointer;background:var(--accent);color:var(--on);padding:.75rem 1rem}
+ul{list-style:none;padding:0;margin:1rem 0}
+li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+label{flex:1;display:flex;gap:.8rem;align-items:center;padding:.9rem 0;min-width:0;overflow-wrap:anywhere}
+input[type=checkbox]{width:1.5rem;height:1.5rem;flex:none;accent-color:var(--accent)}
+.hecho span{text-decoration:line-through 2px;color:var(--muted)}
+.x,.sec{background:transparent;color:var(--muted)}
+.sec{border:1px solid var(--line);width:100%}
+.foto{background:transparent;padding:.4rem;flex:none}
+.foto img{display:block;width:3rem;height:3rem;object-fit:cover;border-radius:.4rem}
+dialog{border:0;padding:0;background:transparent;max-width:92vw}
+dialog img{display:block;max-width:100%;max-height:75vh;margin-bottom:.5rem}
+dialog button{width:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>Lista de la compra</h1>
+<p id="estado" aria-live="polite"></p>
+<form id="f">
+<input type="text" id="t" placeholder="Ej.: leche" aria-label="Producto" autocomplete="off" enterkeyhint="done">
+<button>Añadir</button>
+</form>
+<ul id="l"></ul>
+<button class="sec" id="limpiar" type="button">Borrar tachados</button>
+<p id="aviso" role="alert"></p>
+<input type="file" id="archivo" accept="image/*" hidden>
+<dialog id="visor"><img id="grande" alt=""><form method="dialog"><button>Cerrar</button></form></dialog>
+</main>
+<script>
+var items=[];
+try{items=JSON.parse(localStorage.getItem('compra'))||[]}catch(e){}
+var l=document.getElementById('l'),t=document.getElementById('t');
+var archivo=document.getElementById('archivo'),destino;
+archivo.onchange=function(){
+  var f=archivo.files[0],p=destino;if(!f||!p)return;
+  var img=new Image(),u=URL.createObjectURL(f);
+  img.onload=function(){
+    var k=Math.min(1,600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*k;c.height=img.height*k;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    p.img=c.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u);guardar();
+  };
+  img.onerror=function(){document.getElementById('aviso').textContent='No se pudo abrir la imagen. Prueba con otra.'};
+  img.src=u;archivo.value='';
+};
+function guardar(){
+  var m='';
+  try{localStorage.setItem('compra',JSON.stringify(items))}catch(e){m='No se pudo guardar. Borra algunas fotos o productos.'}
+  document.getElementById('aviso').textContent=m;pintar();
+}
+function pintar(){
+  l.textContent='';
+  items.slice().sort(function(a,b){return a.ok-b.ok}).forEach(function(p){
+    var li=document.createElement('li'),la=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span'),x=document.createElement('button');
+    li.className=p.ok?'hecho':'';
+    c.type='checkbox';c.checked=p.ok;
+    c.onchange=function(){p.ok=c.checked;guardar()};
+    s.textContent=p.n;
+    x.className='x';x.textContent='✕';x.setAttribute('aria-label','Borrar '+p.n);
+    x.onclick=function(){items.splice(items.indexOf(p),1);guardar()};
+    var cam=document.createElement('button');
+    cam.className='foto';cam.textContent='📷';cam.setAttribute('aria-label','Poner foto a '+p.n);
+    cam.onclick=function(){destino=p;archivo.click()};
+    la.append(c,s);li.append(la);
+    if(p.img){
+      var ver=document.createElement('button'),mini=document.createElement('img');
+      ver.className='foto';mini.src=p.img;mini.alt='Ver foto de '+p.n;
+      ver.onclick=function(){document.getElementById('grande').src=p.img;document.getElementById('visor').showModal()};
+      ver.append(mini);li.append(ver);
+    }
+    li.append(cam,x);l.append(li);
+  });
+  var q=items.filter(function(p){return !p.ok}).length;
+  document.getElementById('estado').textContent=!items.length?'Escribe el primer producto para empezar.':!q?'Ya lo tienes todo.':'Te '+(q===1?'queda 1 producto.':'quedan '+q+' productos.');
+  document.getElementById('limpiar').hidden=!items.some(function(p){return p.ok});
+}
+document.getElementById('f').onsubmit=function(e){
+  e.preventDefault();
+  var n=t.value.trim();
+  if(n){items.push({n:n,ok:false});t.value='';guardar()}
+  t.focus();
+};
+document.getElementById('limpiar').onclick=function(){items=items.filter(function(p){return !p.ok});guardar()};
+pintar();
+</script>
+</body>
+</html>
