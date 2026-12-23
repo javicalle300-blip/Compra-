@@ -40,6 +40,7 @@ dialog button{width:100%}
 <button>Añadir</button>
 </form>
 <ul id="l"></ul>
+<button id="compartir" type="button" style="width:100%;margin-bottom:.6rem">Compartir lista</button>
 <button class="sec" id="limpiar" type="button">Borrar tachados</button>
 <p id="aviso" role="alert"></p>
 <input type="file" id="archivo" accept="image/*" hidden>
@@ -99,8 +100,38 @@ document.getElementById('f').onsubmit=function(e){
   if(n){items.push({n:n,ok:false});t.value='';guardar()}
   t.focus();
 };
+document.getElementById('compartir').onclick=function(){
+  var aviso=document.getElementById('aviso');
+  var q=items.filter(function(p){return !p.ok});
+  if(!q.length){aviso.textContent='No hay productos pendientes para compartir.';return}
+  var texto='Lista de la compra:\n'+q.map(function(p){return '- '+p.n}).join('\n');
+  texto+='\n\nAbre este enlace para añadirla a tu app:\nhttps://javicalle300-blip.github.io/Compra-/#lista='+encodeURIComponent(JSON.stringify(q.map(function(p){return p.n}))).replace(/[!'()*.]/g,function(c){return '%'+c.charCodeAt(0).toString(16).toUpperCase()});
+  function copiar(){
+    var no=function(){aviso.textContent='No se pudo compartir desde este navegador.'};
+    if(!navigator.clipboard){no();return}
+    navigator.clipboard.writeText(texto).then(function(){aviso.textContent='Lista copiada. Pégala donde quieras.'},no);
+  }
+  aviso.textContent='';
+  if(navigator.share){navigator.share({text:texto}).catch(function(e){if(e.name!=='AbortError')copiar()})}else copiar();
+};
 document.getElementById('limpiar').onclick=function(){items=items.filter(function(p){return !p.ok});guardar()};
 pintar();
+function importar(){
+  if(location.hash.indexOf('#lista=')!==0)return;
+  var m='El enlace de la lista no es válido.';
+  try{
+    var nuevos=JSON.parse(decodeURIComponent(location.hash.slice(7))),n=0;
+    nuevos.forEach(function(x){
+      x=String(x).trim();
+      if(x&&!items.some(function(p){return !p.ok&&p.n.toLowerCase()===x.toLowerCase()})){items.push({n:x,ok:false});n++}
+    });
+    guardar();m='Lista recibida. Productos añadidos: '+n+'.';
+  }catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+  var a=document.getElementById('aviso');if(a.textContent.indexOf('No se pudo')!==0)a.textContent=m;
+}
+window.addEventListener('hashchange',importar);
+importar();
 </script>
 </body>
 </html>
